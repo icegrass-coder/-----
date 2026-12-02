@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "3910fdf5-7414-4b1b-af59-50bd2182ad00",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "c:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-agent-20261202-190003\\candidate.json",
+  "output": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-agent-20261202-190003\\test6-agent-architecture.html",
+  "specification": {
+    "sha256": "278dc9ff02c1e6ccd0a041879a4221675bb0ed37ba7d23e9479cd888428bb687",
+    "bytes": 5274
+  },
+  "artifact": {
+    "sha256": "1e344c37a2101025391c2a29b0deba432da44b6e79e2b963af835309eb0f516f",
+    "bytes": 970481
+  }
+}

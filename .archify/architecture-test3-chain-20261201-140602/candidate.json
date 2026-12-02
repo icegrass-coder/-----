@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "test3.py 模块架构：Pydantic 结构化输出链",
+    "subtitle": "BookInfo schema + PydanticOutputParser + LCEL（prompt | model | parser）",
+    "output": ".archify/architecture-test3-chain-20261201-140602/test3-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "schema",
+      "type": "database",
+      "label": "BookInfo",
+      "sublabel": "Pydantic BaseModel",
+      "tag": "book_name · author_name",
+      "explanation": "定义输出数据的契约：字段名 book_name / author_name，类型都是 str。Field(description=...) 不是给人看的注释，而是会进入 JSON Schema 一起发给模型的字段说明书。"
+    },
+    {
+      "id": "parser",
+      "type": "security",
+      "label": "PydanticOutputParser",
+      "sublabel": "带 schema 的解析器",
+      "tag": "生成说明 + 校验",
+      "explanation": "在链里出现两次：调用前 get_format_instructions() 把 BookInfo 渲染成 JSON Schema 要求；调用后把模型返回的 JSON 文本 model_validate 成 BookInfo 对象，字段缺失或类型不符直接抛 ValidationError。"
+    },
+    {
+      "id": "input",
+      "type": "external",
+      "label": "调用入参",
+      "sublabel": "chain.invoke({...})",
+      "tag": "question · format_instructions",
+      "explanation": "传给整条链的字典，key 必须与 PromptTemplate 的占位符同名。format_instructions 这一项不是手写的，而是解析器生成后塞进来的。"
+    },
+    {
+      "id": "prompt",
+      "type": "frontend",
+      "label": "PromptTemplate",
+      "sublabel": "提示词模板",
+      "tag": "{question} · {format_instructions}",
+      "explanation": "把入参填进模板字符串，产出 PromptValue。它负责向模型提要求（要 JSON、要有两个字段），是 parser 能解析成功的前提。"
+    },
+    {
+      "id": "model",
+      "type": "cloud",
+      "label": "ChatOllama",
+      "sublabel": "qwen3.5:4b",
+      "tag": "127.0.0.1:11434",
+      "explanation": "本地 Ollama 推理服务。输入 PromptValue，输出 AIMessage，content 是按 schema 要求生成的 JSON 文本——仍然是字符串，还没有被解析。"
+    },
+    {
+      "id": "result",
+      "type": "external",
+      "label": "BookInfo 实例",
+      "sublabel": "结构化结果",
+      "tag": "属性 / dict / JSON",
+      "explanation": "链的最终返回：res.book_name 属性访问，res.model_dump() 转 dict，res.model_dump_json() 转 JSON 字符串。它不能像字典那样用 res[\"book_name\"] 下标访问。"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "LCEL 链：RunnableSequence",
+      "wraps": ["prompt", "model", "parser"]
+    }
+  ],
+  "connections": [
+    { "id": "schema-to-parser", "from": "schema", "to": "parser", "label": "pydantic_object", "variant": "dashed" },
+    { "id": "parser-to-input", "from": "parser", "to": "input", "label": "get_format_instructions()", "variant": "dashed" },
+    { "id": "input-to-prompt", "from": "input", "to": "prompt", "label": "填模板", "variant": "emphasis" },
+    { "id": "prompt-to-model", "from": "prompt", "to": "model", "label": "PromptValue" },
+    { "id": "model-to-parser", "from": "model", "to": "parser", "label": "AIMessage：JSON 文本" },
+    { "id": "parser-to-result", "from": "parser", "to": "result", "label": "解析 + 校验通过", "variant": "emphasis" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "链路结构",
+      "items": [
+        "prompt | model | parser 组成 RunnableSequence",
+        "入参字典依次流过三个组件，前一个的输出就是后一个的输入",
+        "链尾决定返回类型：这里返回 BookInfo 对象而不是 dict"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "BookInfo 的作用",
+      "items": [
+        "BaseModel 定义字段名与类型（两个字段都是 str）",
+        "Field(description) 会写进 JSON Schema 一起发给模型",
+        "所以它是给模型的字段说明书，比 JsonOutputParser() 的通用要求强得多"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Parser 的两次出场",
+      "items": [
+        "调用前：get_format_instructions() 产出一段 schema 文本，放进入参",
+        "调用后：model_validate 校验模型输出并转成 BookInfo",
+        "字段缺失或类型不符会抛 ValidationError，而不是悄悄返回错的 dict"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "三种输出形态",
+      "items": [
+        "res.book_name → 属性访问，类型安全",
+        "res.model_dump() → dict，可再取 [\"book_name\"]",
+        "res.model_dump_json() → JSON 字符串，适合存库或返回接口"
+      ]
+    }
+  ]
+}

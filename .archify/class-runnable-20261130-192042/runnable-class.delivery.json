@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "28ac12fa-7163-4fe1-aeba-a8bf761fedfb",
+  "status": "current",
+  "command": "deliver",
+  "type": "class",
+  "input": "C:\\Users\\33633\\Desktop\\model\\.archify\\class-runnable-20261130-192042\\candidate.json",
+  "output": "C:\\Users\\33633\\Desktop\\model\\.archify\\class-runnable-20261130-192042\\runnable-class.html",
+  "specification": {
+    "sha256": "c4421dfa6d087b8a5225292613a0e32c3459a7074ad8df27ccca971a478ac468",
+    "bytes": 5418
+  },
+  "artifact": {
+    "sha256": "b2b5ff9cbb4d82b5231397b6ade49ccb58b1cbfb09bc58455043896eb37fc091",
+    "bytes": 827015
+  }
+}

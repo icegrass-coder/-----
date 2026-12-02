@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\candidate.json",
+    "sha256": "1703215b2f77407908fb29bb6d7161afd839861f5a4989ef934189ff64b698de",
+    "bytes": 6371
+  },
+  "artifact": {
+    "path": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\test6-entry-architecture.html",
+    "sha256": "655948ddcaed37082cb2ebea400d0f6e7d1d48ec386a4a8a0312f013b97cc24e",
+    "bytes": 964297
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\test6-entry-architecture.finalize.json",
+    "summaryReceipt": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\test6-entry-architecture.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\test6-entry-architecture.browser-check.json"
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.2",
+    "availableVersion": "3.3.4",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.3.4",
+    "severity": "normal",
+    "summary": "Defaults Explainer to lightweight offer mode with opt-in proactive and opt-out on-demand, and links contributor card replies to archify.si.",
+    "checkedAt": "2026-12-02T08:04:50.805Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.2 → 3.3.4. A previous check at 2026-12-02T08:04:50.805Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.3.4. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:5fe3dc8ea44ba520fb85bdd7ab7f0ceff6ee8c8957eef91d6540dc947d8c5f99"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 11264,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

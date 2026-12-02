@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "test6.py 运行架构：从终端输入到 LangGraph 循环",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": ".archify/architecture-test6-entry-20261202-194316/test6-entry-architecture.html"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "terminal",
+      "type": "external",
+      "label": "终端启动",
+      "sublabel": "Python 命令",
+      "tag": "PowerShell",
+      "icon": "person",
+      "explanation": "在项目根目录运行 .venv/Scripts/python.exe test20261202/test6.py，脚本开始执行。"
+    },
+    {
+      "id": "main-loop",
+      "type": "frontend",
+      "label": "CLI 主循环",
+      "sublabel": "while True: input()",
+      "tag": "脚本入口",
+      "icon": "start",
+      "explanation": "打印提示语，读取一行问题；exit/quit/q 退出，空输入跳过，其余包成 HumanMessage。"
+    },
+    {
+      "id": "invoke",
+      "type": "backend",
+      "label": "compiled_graph.invoke",
+      "sublabel": "传入新消息 + config",
+      "tag": "thread_id=test6",
+      "explanation": "每次只提交一条新的用户消息；旧历史由 checkpointer 按 thread_id 恢复。"
+    },
+    {
+      "id": "chatbot",
+      "type": "backend",
+      "label": "chatbot 节点",
+      "sublabel": "系统提示 + 全部历史",
+      "tag": "调用模型",
+      "emphasis": true,
+      "explanation": "把 SYSTEM_PROMPT 和 state['messages'] 一起发给绑定了工具的模型，返回一条 AIMessage。"
+    },
+    {
+      "id": "route",
+      "type": "backend",
+      "label": "route() 条件边",
+      "sublabel": "只看最后一条消息",
+      "tag": "决定下一步",
+      "explanation": "没有 tool_calls 就结束；有 ask_human 去 human 节点；其他工具调用去 tools 节点。"
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "tools 节点",
+      "sublabel": "get_weather / add",
+      "tag": "执行普通工具",
+      "explanation": "逐个执行 AIMessage 里的 tool_calls，为每个调用生成带 tool_call_id 的 ToolMessage。"
+    },
+    {
+      "id": "human",
+      "type": "backend",
+      "label": "human 节点",
+      "sublabel": "input() 等用户回复",
+      "tag": "人工介入",
+      "explanation": "ask_human 只是标记工具，真正提问在这里；用户回答后同样以 ToolMessage 回传。"
+    },
+    {
+      "id": "end",
+      "type": "backend",
+      "label": "END",
+      "sublabel": "本轮对话结束",
+      "icon": "stop",
+      "explanation": "模型不再调用工具，invoke 返回最终 State，主循环拿到最后一条 AI 消息。"
+    },
+    {
+      "id": "model",
+      "type": "cloud",
+      "label": "ChatOllama",
+      "sublabel": "qwen3.5:4b",
+      "tag": "127.0.0.1:11434",
+      "explanation": "本地 Ollama 服务；bind_tools 把三个工具的 schema 一并发送，由模型决定调用哪个工具。"
+    },
+    {
+      "id": "checkpoint",
+      "type": "database",
+      "label": "InMemorySaver",
+      "sublabel": "按 thread_id 存 State",
+      "tag": "进程内",
+      "explanation": "每一步后保存 messages 快照；下次 invoke 恢复历史。进程退出即清空。"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "test6.py 进程（Python）",
+      "wraps": ["main-loop", "invoke", "chatbot", "route", "tools", "human", "end", "checkpoint"]
+    }
+  ],
+  "connections": [
+    { "id": "boot", "from": "terminal", "to": "main-loop", "label": "① 运行脚本", "variant": "emphasis", "emphasis": true },
+    { "id": "read-input", "from": "main-loop", "to": "invoke", "label": "② 新 HumanMessage", "variant": "emphasis", "emphasis": true },
+    { "id": "enter-start", "from": "invoke", "to": "chatbot", "label": "③ 从 START 进入", "variant": "emphasis", "emphasis": true },
+    { "id": "ai-message", "from": "chatbot", "to": "route", "label": "④ AIMessage", "variant": "emphasis", "emphasis": true },
+    { "id": "to-tools", "from": "route", "to": "tools", "label": "普通工具" },
+    { "id": "to-human", "from": "route", "to": "human", "label": "含 ask_human" },
+    { "id": "to-end", "from": "route", "to": "end", "label": "无 tool_calls" },
+    { "id": "tools-back", "from": "tools", "to": "chatbot", "label": "⑤ 工具结果" },
+    { "id": "human-back", "from": "human", "to": "chatbot", "label": "⑤ 人工回复" },
+    { "id": "finish", "from": "end", "to": "invoke", "label": "结束 invoke" },
+    { "id": "return-state", "from": "invoke", "to": "main-loop", "label": "⑥ 返回最终 State" },
+    { "id": "print-reply", "from": "main-loop", "to": "terminal", "label": "⑦ 打印 bot 回复" },
+    { "id": "model-request", "from": "chatbot", "to": "model", "label": "请求（带 tools）" },
+    { "id": "model-response", "from": "model", "to": "chatbot", "label": "AIMessage / tool_calls" },
+    { "id": "state-io", "from": "invoke", "to": "checkpoint", "label": "读写 State" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "入口与主循环",
+      "items": [
+        "运行脚本后先打印提示语，再进入 while True",
+        "input() 读取问题：exit/quit/q 退出，空行跳过",
+        "每轮只把新的 HumanMessage 交给图，历史不手工维护"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "一次 invoke 的图内路径",
+      "items": [
+        "chatbot 把 SYSTEM_PROMPT + 全部 messages 发给模型",
+        "route 按最后一条 AIMessage 的 tool_calls 分流",
+        "tools / human 返回 ToolMessage 后再回 chatbot",
+        "没有 tool_calls 时走 END，invoke 返回"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "人工节点与工具的区别",
+      "items": [
+        "ask_human 函数体是空的，只作为“请求人工”的标记",
+        "真正 input() 在 human 节点里执行",
+        "人工回答用 ToolMessage + tool_call_id 回应模型，保证消息协议完整"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "状态与副产物",
+      "items": [
+        "add_messages 负责把新消息追加到 messages",
+        "InMemorySaver + thread_id=test6 跨 invoke 恢复历史",
+        "启动时导出 graph6.png，便于和图结构对照"
+      ]
+    }
+  ]
+}

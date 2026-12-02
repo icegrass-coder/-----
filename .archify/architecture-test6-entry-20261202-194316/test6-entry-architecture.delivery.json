@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "708d683d-dbf4-474f-862c-7b1f5ea6b4ad",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\candidate.json",
+  "output": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test6-entry-20261202-194316\\test6-entry-architecture.html",
+  "specification": {
+    "sha256": "1703215b2f77407908fb29bb6d7161afd839861f5a4989ef934189ff64b698de",
+    "bytes": 6371
+  },
+  "artifact": {
+    "sha256": "655948ddcaed37082cb2ebea400d0f6e7d1d48ec386a4a8a0312f013b97cc24e",
+    "bytes": 964297
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "3cc010d7-9089-490e-8784-026265f5823e",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test3-agent-20261202-160322\\candidate.json",
+  "output": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test3-agent-20261202-160322\\test3-agent-architecture.html",
+  "specification": {
+    "sha256": "97b895939801e928a75076567b66fa255543b65d067911022825937fb9399154",
+    "bytes": 8093
+  },
+  "artifact": {
+    "sha256": "b813476e2a2b8d62893997c6db33c0c23eb3dcd90448151b38d90eaf6bf1e476",
+    "bytes": 970979
+  }
+}

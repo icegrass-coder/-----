@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "fbef7647-493d-4507-84da-ddac31a31ca8",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test3-chain-20261201-140602\\candidate.json",
+  "output": "C:\\Users\\33633\\Desktop\\model\\.archify\\architecture-test3-chain-20261201-140602\\test3-architecture.html",
+  "specification": {
+    "sha256": "eb28409387d5604e9025fb1a4275f10b589fd8ad8b3e8b9c4caf140e879deeb2",
+    "bytes": 4890
+  },
+  "artifact": {
+    "sha256": "88028ff882273a7b3f355d64a8a9c3345e51ae5de9be366c88aa62531ee99761",
+    "bytes": 942717
+  }
+}

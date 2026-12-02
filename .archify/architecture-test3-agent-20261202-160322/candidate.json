@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "test3.py 多轮工具调用 Agent 架构",
+    "locale": "zh-CN",
+    "output": ".archify/architecture-test3-agent-20261202-160322/test3-agent-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户（终端）",
+      "sublabel": "输入问题 / 审批 y 或 N",
+      "icon": "person",
+      "explanation": "通过 input() 提供自然语言问题；当命令策略判定为 ask 时，同样由终端回答 y/N，决定这条命令是否执行。"
+    },
+    {
+      "id": "loop",
+      "type": "backend",
+      "label": "主循环 while True",
+      "sublabel": "test3.py L85-L113",
+      "tag": "MAX_TOOL_ROUNDS = 3",
+      "icon": "active",
+      "explanation": "Agent 编排核心：判断是否需要读取新问题、调用 chain、处理 tool_calls、把模型回复与工具结果写回 history；同一问题累计 3 轮工具调用后强制停止。"
+    },
+    {
+      "id": "history",
+      "type": "database",
+      "label": "history 消息列表",
+      "sublabel": "user / AIMessage / ToolMessage",
+      "tag": "上下文记忆",
+      "explanation": "按协议保存完整轨迹：用户问题、模型带 tool_calls 的 AIMessage、工具返回的 ToolMessage，最后是模型的自然语言回答。缺任何一环，模型都可能重复调用工具。"
+    },
+    {
+      "id": "prompt",
+      "type": "backend",
+      "label": "ChatPromptTemplate",
+      "sublabel": "system 提示 + MessagesPlaceholder",
+      "explanation": "把 system 提示（工作目录、PowerShell 语法、审批规则）与整个 history 渲染成消息数组，是 chain 的前半段。"
+    },
+    {
+      "id": "ollama",
+      "type": "cloud",
+      "label": "ChatOllama qwen3.5:4b",
+      "sublabel": "127.0.0.1:11434",
+      "tag": "bind_tools",
+      "explanation": "本地模型，通过 bind_tools 获得 get_weather、add、run_bash_command 的 JSON Schema。模型只负责决定调用哪个工具、填什么参数，不执行任何代码。"
+    },
+    {
+      "id": "run_tool",
+      "type": "backend",
+      "label": "run_tool 分发器",
+      "sublabel": "按 tool_name 路由",
+      "tag": "L39-L60",
+      "explanation": "把模型给出的工具名映射到真实 Python 函数；对 run_bash_command 先评估策略，ask 时向用户请求确认，再决定是否执行。"
+    },
+    {
+      "id": "demo_tools",
+      "type": "backend",
+      "label": "get_weather / add",
+      "sublabel": "固定返回的演示工具",
+      "tag": "无副作用",
+      "explanation": "两个假工具：get_weather 固定返回 sunny，add 做整数相加。它们演示工具调用链路与按名称路由，不访问网络，也不碰文件。"
+    },
+    {
+      "id": "bash_eval",
+      "type": "security",
+      "label": "evaluate_from_args",
+      "sublabel": "Pydantic 校验 + classify",
+      "explanation": "第一层：BashCommandInput 校验参数（extra=forbid，模型无法伪造审批字段），再把命令交给 classify，得到 allow / ask / deny / error 和原因。"
+    },
+    {
+      "id": "policy",
+      "type": "security",
+      "label": "命令策略",
+      "sublabel": "allow / ask / deny",
+      "tag": "按命令名 + 重定向判定",
+      "explanation": "只读命令（Get-ChildItem、Get-Content 等）放行；写操作与网络命令需要确认；Stop-Computer、删除根目录、命令替换直接拒绝。多个分段取最严格结果。"
+    },
+    {
+      "id": "bash_exec",
+      "type": "security",
+      "label": "execute_from_args",
+      "sublabel": "复核策略后执行",
+      "explanation": "第三层：重新评估一次策略，只有 allow，或 ask 且 user_approved=True 的命令才进入执行；error / deny 直接返回错误文本。"
+    },
+    {
+      "id": "powershell",
+      "type": "external",
+      "label": "powershell.exe 子进程",
+      "sublabel": "UTF-8 输出 / taskkill 超时",
+      "explanation": "用 subprocess 启动 powershell -NoProfile -NonInteractive -Command，捕获 stdout / stderr 与 exit_code；超时后用 taskkill 结束整棵进程树。"
+    },
+    {
+      "id": "fs",
+      "type": "database",
+      "label": "工作目录文件",
+      "sublabel": "set_allowed_root 锁定",
+      "explanation": "真正被读取或写入的文件。set_allowed_root(os.getcwd()) 把根目录锁定在当前工程，工作目录与 cd 都不能越界。"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "test3.py 主程序（Agent 编排）",
+      "wraps": ["loop", "history", "prompt", "run_tool", "demo_tools"]
+    },
+    {
+      "kind": "security-group",
+      "label": "bash_tool.py 安全执行层",
+      "wraps": ["bash_eval", "policy", "bash_exec", "powershell"]
+    }
+  ],
+  "connections": [
+    { "id": "user-to-loop", "from": "user", "to": "loop", "label": "输入问题", "variant": "emphasis" },
+    { "id": "loop-to-prompt", "from": "loop", "to": "prompt", "label": "history + dir" },
+    { "id": "prompt-to-model", "from": "prompt", "to": "ollama", "label": "渲染消息" },
+    { "id": "model-to-loop", "from": "ollama", "to": "loop", "label": "AIMessage" },
+    { "id": "loop-to-tools", "from": "loop", "to": "run_tool", "label": "有 tool_calls" },
+    { "id": "loop-to-history", "from": "loop", "to": "history", "label": "append AIMessage / 回答" },
+    { "id": "history-to-prompt", "from": "history", "to": "prompt", "label": "MessagesPlaceholder" },
+    { "id": "route-demo", "from": "run_tool", "to": "demo_tools", "label": "get_weather / add" },
+    { "id": "route-bash", "from": "run_tool", "to": "bash_eval", "label": "run_bash_command" },
+    { "id": "eval-to-policy", "from": "bash_eval", "to": "policy", "label": "classify(command)" },
+    { "id": "policy-to-exec", "from": "policy", "to": "bash_exec", "label": "allow / 已批准的 ask" },
+    { "id": "bash-approval", "from": "run_tool", "to": "user", "label": "ask：请求 y/N 确认", "variant": "security" },
+    { "id": "user-approval", "from": "user", "to": "run_tool", "label": "y 批准 / N 拒绝" },
+    { "id": "exec-to-shell", "from": "bash_exec", "to": "powershell", "label": "subprocess 执行" },
+    { "id": "shell-to-fs", "from": "powershell", "to": "fs", "label": "读 / 写" },
+    { "id": "result-to-history", "from": "run_tool", "to": "history", "label": "ToolMessage(tool_call_id)" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "主链路（一次提问）",
+      "items": [
+        "input → history → prompt → 本地模型",
+        "tool_calls 为空：打印回答并写回 history",
+        "tool_calls 非空：run_tool 执行后回填 ToolMessage",
+        "history 再次进入 prompt，形成多轮闭环"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "run_tool 分发",
+      "items": [
+        "get_weather / add 是固定返回的演示工具",
+        "run_bash_command 交给 bash_tool.py 处理",
+        "所有结果统一包装成带 tool_call_id 的 ToolMessage",
+        "模型只看到字符串结果，不接触执行细节"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "bash_tool.py 三层安全",
+      "items": [
+        "① Pydantic 校验：extra=forbid，模型不能伪造 user_approved",
+        "② classify：allow / ask / deny / error，多段取最严格",
+        "③ execute_from_args：复核后只执行 allow 或已批准的 ask",
+        "set_allowed_root 锁定工作目录，越界路径直接报错"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "两个关键保护",
+      "items": [
+        "必须 history.append(res)，否则模型看不到自己调过什么，会无限重复调用",
+        "MAX_TOOL_ROUNDS=3：同一问题最多 3 轮工具调用",
+        "Windows 上 _run_bash 调用 powershell.exe，超时用 taskkill 结束进程树",
+        "命令策略表对 PowerShell cmdlet 大小写不敏感"
+      ]
+    }
+  ]
+}

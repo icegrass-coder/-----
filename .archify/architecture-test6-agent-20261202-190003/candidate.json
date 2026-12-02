@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "LangGraph 人机协作 Agent 架构",
+    "locale": "zh-CN",
+    "output": ".archify/architecture-test6-agent-20261202-190003/test6-agent-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    { "id": "cli", "type": "frontend", "label": "CLI 交互循环", "sublabel": "input 读取问题 · 打印最后一条消息", "tag": "while True" },
+    { "id": "start", "type": "external", "label": "START", "sublabel": "图入口", "icon": "start" },
+    { "id": "chatbot", "type": "backend", "label": "chatbot 节点", "sublabel": "model_with_tools.invoke(SYSTEM_PROMPT + messages)", "tag": "AIMessage · tool_calls" },
+    { "id": "route", "type": "backend", "label": "route 条件边", "sublabel": "只看最后一条消息的 tool_calls" },
+    { "id": "tools", "type": "backend", "label": "tools 节点", "sublabel": "TOOL_MAP 逐个执行普通工具", "tag": "ToolMessage(tool_call_id)" },
+    { "id": "human", "type": "backend", "label": "human 节点", "sublabel": "终端 input() 收集回答", "tag": "ToolMessage(tool_call_id)" },
+    { "id": "end", "type": "external", "label": "END", "sublabel": "本轮对话结束", "icon": "stop" },
+    { "id": "model", "type": "cloud", "label": "ChatOllama", "sublabel": "qwen3.5:4b · temperature=0", "tag": "bind_tools(TOOLS)" },
+    { "id": "prompt", "type": "security", "label": "SYSTEM_PROMPT", "sublabel": "工具选择与转人工策略" },
+    { "id": "state", "type": "database", "label": "State", "sublabel": "messages + add_messages", "tag": "追加而非覆盖" },
+    { "id": "checkpointer", "type": "database", "label": "InMemorySaver", "sublabel": "thread_id = test6 检查点", "tag": "多轮历史恢复" },
+    { "id": "weather", "type": "backend", "label": "get_weather", "sublabel": "返回固定演示天气结果" },
+    { "id": "add", "type": "backend", "label": "add", "sublabel": "两个整数相加" },
+    { "id": "askhuman", "type": "external", "label": "ask_human", "sublabel": "仅作人工交接标记，返回空串" },
+    { "id": "png", "type": "external", "label": "graph6.png", "sublabel": "draw_mermaid_png 导出", "icon": "none" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "compiled_graph · StateGraph(State)", "wraps": ["start", "chatbot", "route", "tools", "human", "end", "state", "checkpointer"] }
+  ],
+  "connections": [
+    { "id": "cli-invoke", "from": "cli", "to": "start", "label": "compiled_graph.invoke(messages, config)", "variant": "emphasis" },
+    { "id": "entry", "from": "start", "to": "chatbot", "label": "START" },
+    { "id": "chatbot-route", "from": "chatbot", "to": "route", "label": "AIMessage(tool_calls)" },
+    { "id": "route-tools", "from": "route", "to": "tools", "label": "其他工具调用" },
+    { "id": "route-human", "from": "route", "to": "human", "label": "含 ask_human" },
+    { "id": "route-end", "from": "route", "to": "end", "label": "无 tool_calls" },
+    { "id": "tools-loop", "from": "tools", "to": "chatbot", "label": "ToolMessage 回传" },
+    { "id": "human-loop", "from": "human", "to": "chatbot", "label": "ToolMessage 回传" },
+    { "id": "exec-weather", "from": "tools", "to": "weather", "label": "TOOL_MAP 执行" },
+    { "id": "exec-add", "from": "tools", "to": "add", "label": "TOOL_MAP 执行" },
+    { "id": "askhuman-handoff", "from": "askhuman", "to": "human", "label": "交接标记，真正提问在 human", "variant": "dashed" },
+    { "id": "chatbot-model", "from": "chatbot", "to": "model", "label": "调用模型" },
+    { "id": "prompt-model", "from": "prompt", "to": "model", "label": "SystemMessage 策略" },
+    { "id": "chatbot-state", "from": "chatbot", "to": "state", "label": "读历史 / 写 AIMessage" },
+    { "id": "checkpoint-state", "from": "checkpointer", "to": "state", "label": "按 thread_id 保存与恢复" },
+    { "id": "export-png", "from": "cli", "to": "png", "label": "draw_mermaid_png 导出" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "会话循环", "items": ["while True 读取终端输入，exit / quit / q 退出", "compiled_graph.invoke({messages}, config) 只提交新消息", "打印 result['messages'][-1].content 作为回答"] },
+    { "dot": "emerald", "title": "消息与状态", "items": ["State 只有 messages 一个字段，add_messages 负责追加", "chatbot 返回 AIMessage，可能带多个 tool_calls", "ToolMessage 必须带 tool_call_id，回应上一条 tool_calls"] },
+    { "dot": "amber", "title": "路由与人工", "items": ["没有 tool_calls → END；含 ask_human → human；其余 → tools", "ask_human 函数只返回空串，是转人工的标记", "human 节点用 input() 提问，并处理同批其他工具调用"] },
+    { "dot": "violet", "title": "检查点与多轮", "items": ["InMemorySaver 按 thread_id 保存每一步状态", "同一 thread_id 的追问自动接上前文", "数据只在内存，进程退出即丢失"] },
+    { "dot": "slate", "title": "工具与导出", "items": ["TOOLS 含 get_weather / add / ask_human，bind_tools 只附加 schema", "TOOL_MAP 用于执行阶段按名字找回工具函数", "get_graph().draw_mermaid_png() 导出 graph6.png"] }
+  ]
+}

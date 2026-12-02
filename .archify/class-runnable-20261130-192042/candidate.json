@@ -1,0 +1,135 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "Runnable 类体系（langchain_core.runnables.base）",
+    "subtitle": "所有能参与 | 组合的组件最终都继承自 Runnable；RunnableSerializable 是 pydantic 序列化能力与 Runnable 的汇合点。",
+    "output": ".archify/class-runnable-20261130-192042/runnable-class.html",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "layout": {
+    "mode": "grid"
+  },
+  "types": [
+    {
+      "id": "runnable",
+      "label": "Runnable",
+      "kind": "abstract",
+      "sublabel": "统一协议：可调用、可组合的工作单元",
+      "row": 0,
+      "col": 1,
+      "methods": [
+        { "name": "invoke / ainvoke", "parameters": "Input", "returns": "Output", "visibility": "public", "abstract": true },
+        { "name": "batch / abatch", "parameters": "list[Input]", "returns": "list[Output]", "visibility": "public" },
+        { "name": "stream / astream", "parameters": "Input", "returns": "Iterator[Output]", "visibility": "public" },
+        { "name": "astream_log", "parameters": "Input", "returns": "AsyncIterator", "visibility": "public" },
+        { "name": "__or__", "parameters": "other: Runnable", "returns": "RunnableSequence", "visibility": "public" },
+        { "name": "with_retry", "parameters": "**kwargs", "returns": "Runnable", "visibility": "public" },
+        { "name": "with_fallbacks", "parameters": "**kwargs", "returns": "Runnable", "visibility": "public" }
+      ]
+    },
+    {
+      "id": "runnable_serializable",
+      "label": "RunnableSerializable",
+      "kind": "abstract",
+      "sublabel": "Serializable + Runnable：既可作为链节点，也可被序列化",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        { "name": "name", "type": "str | None", "visibility": "public" }
+      ]
+    },
+    {
+      "id": "runnable_generator",
+      "label": "RunnableGenerator",
+      "kind": "class",
+      "sublabel": "把生成器函数包装成 Runnable，用于自定义流式行为",
+      "row": 1,
+      "col": 0
+    },
+    {
+      "id": "runnable_lambda",
+      "label": "RunnableLambda",
+      "kind": "class",
+      "sublabel": "把普通 Python 函数包装成 Runnable",
+      "row": 1,
+      "col": 2
+    },
+    {
+      "id": "runnable_sequence",
+      "label": "RunnableSequence",
+      "kind": "class",
+      "sublabel": "串行组合：上一步的输出即下一步的输入",
+      "row": 2,
+      "col": 0,
+      "methods": [
+        { "name": "invoke", "parameters": "Input", "returns": "Output", "visibility": "public" }
+      ]
+    },
+    {
+      "id": "runnable_parallel",
+      "label": "RunnableParallel",
+      "kind": "class",
+      "sublabel": "并行组合：同一输入分发给多个 Runnable，聚合为 dict",
+      "row": 2,
+      "col": 1
+    },
+    {
+      "id": "runnable_binding_base",
+      "label": "RunnableBindingBase",
+      "kind": "abstract",
+      "sublabel": "代理另一个 Runnable 调用并附加 kwargs",
+      "row": 2,
+      "col": 2
+    },
+    {
+      "id": "runnable_binding",
+      "label": "RunnableBinding",
+      "kind": "class",
+      "sublabel": "runnable 装饰器：加配置而不改变原有行为",
+      "row": 3,
+      "col": 2
+    }
+  ],
+  "relationships": [
+    { "id": "serializable_is_runnable", "from": "runnable_serializable", "to": "runnable", "kind": "inheritance" },
+    { "id": "generator_is_runnable", "from": "runnable_generator", "to": "runnable", "kind": "inheritance" },
+    { "id": "lambda_is_runnable", "from": "runnable_lambda", "to": "runnable", "kind": "inheritance" },
+    { "id": "sequence_is_serializable", "from": "runnable_sequence", "to": "runnable_serializable", "kind": "inheritance" },
+    { "id": "parallel_is_serializable", "from": "runnable_parallel", "to": "runnable_serializable", "kind": "inheritance" },
+    { "id": "binding_base_is_serializable", "from": "runnable_binding_base", "to": "runnable_serializable", "kind": "inheritance" },
+    { "id": "binding_is_binding_base", "from": "runnable_binding", "to": "runnable_binding_base", "kind": "inheritance" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "你代码里的对象落在哪一层",
+      "items": [
+        "prompt | model 得到的对象类型正是 RunnableSequence（串行组合）",
+        "PromptTemplate → StringPromptTemplate → BasePromptTemplate → RunnableSerializable",
+        "ChatOllama → BaseChatModel → BaseLanguageModel → RunnableSerializable",
+        "JsonOutputParser → BaseOutputParser → BaseLLMOutputParser → RunnableSerializable"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "源码定位（runnables/base.py）",
+      "items": [
+        "Runnable 定义于 L197，invoke 在 L950，stream 在 L1258",
+        "RunnableSerializable L2846，RunnableSequence L3094",
+        "RunnableParallel L3883，RunnableGenerator L4418，RunnableLambda L4722",
+        "RunnableBindingBase L5838，RunnableBinding L6365"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "同文件中的其余成员（本图未画）",
+      "items": [
+        "RunnableEachBase L5564 / RunnableEach L5721：对序列中每个元素调用另一个 Runnable",
+        "chain() 工厂函数与 _ChunkAccumulator 等辅助类型",
+        "自定义 Runnable 只需继承 Runnable 并实现 invoke/ainvoke/stream 等抽象方法"
+      ]
+    }
+  ]
+}
