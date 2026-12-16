@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "mineru-cli": {
+      "command": "C:/Users/33633/Desktop/model/mineru_mcp/.venv/Scripts/python.exe",
+      "args": [
+        "C:/Users/33633/Desktop/model/mineru_mcp/server_cli.py"
+      ],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    },
+    "mineru-http": {
+      "command": "C:/Users/33633/Desktop/model/mineru_mcp/.venv/Scripts/python.exe",
+      "args": [
+        "C:/Users/33633/Desktop/model/mineru_mcp/server_http.py"
+      ],
+      "env": {
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
