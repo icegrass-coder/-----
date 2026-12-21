@@ -1,0 +1,8 @@
+dingtalk-stream==0.24.3
+python-dotenv==1.2.4
+requests==2.34.2
+langchain-ollama==1.2.0
+langchain-openai==1.8.11
+openai==3.74.1
+httpx2==2.18.1
+deepagents==0.7.54
