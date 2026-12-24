@@ -24,6 +24,7 @@ class Lessons(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         db = patch.object(bot, "DB", Path(directory.name) / "seen.db")
         db.start()
+        bot.initialize(bot.DB)
         self.addCleanup(db.stop)
 
     def test_flow(self, post, _):
@@ -49,7 +50,7 @@ class Lessons(unittest.TestCase):
         self.assertTrue(links["pcUrl"].startswith("https://open.dingtalk.com/"))
 
     def test_local(self, post, _):
-        for text, expected in [("我的ID","UserId：u"),("111","Hello"),("创建待办","空格")]:
+        for text, expected in [("我的ID","UserId：u"),("？","直接提问"),("创建待办","空格")]:
             self.assertIn(expected, bot.handle_text(dict(self.msg, text={"content":text})))
         self.assertIn("私聊", bot.handle_text(dict(self.msg, conversationType="2")))
         self.assertIn("身份", bot.handle_text(dict(self.msg, senderStaffId=None)))

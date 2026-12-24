@@ -1,4 +1,4 @@
-"""第七课：一次私聊任务对应一张独立的图，等本人确认后再写入。"""
+﻿"""第七课：一次私聊任务对应一张独立的图，等本人确认后再写入。"""
 import re
 from threading import Lock
 from time import monotonic
@@ -8,6 +8,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command, interrupt
 
 from bot_runtime import log
+from intent import is_duration
 from create_todo import create_for_user
 from first_agent import build_agent, draft_todo
 from get_access_token import DingError
@@ -18,12 +19,11 @@ pending = {}
 lock = Lock()
 
 
-def is_duration(text):
-    return bool(re.fullmatch(r"(?:预计\s*)?[1-9]\d*\s*(?:分钟|小时)[。！]?", text))
-
-
 class TodoRun:
-    def __init__(self, user_id, source_id):
+    def __init__(self, user_id, source_id, store, question):
+        self.store = store
+        self.question = question
+        self.external = None
         self.config = {"configurable": {"thread_id": source_id}, "recursion_limit": 20}
         self.expires = monotonic() + TTL
         self.preview = None
@@ -33,6 +33,9 @@ class TodoRun:
         self.graph = None
         self.user_id = user_id
         self.source_id = source_id
+
+    def record(self, status):
+        self.store.task(self.source_id, self.question, status, self.preview, self.external)
 
     def start(self, question):
         @tool(return_direct=True)
@@ -52,6 +55,7 @@ class TodoRun:
             subject = f"{title}（预计 {minutes} 分钟）"
             try:
                 task_id = create_for_user(self.user_id, subject, self.source_id)
+                self.external = task_id
                 self.receipt = f"待办已创建：{subject}\n待办 ID：{task_id}"
             except DingError as error:
                 self.receipt = f"{error} 请先核对钉钉待办，避免重复创建。"
@@ -68,19 +72,23 @@ class TodoRun:
         self.graph.invoke(Command(resume="approve"), self.config)
 
 
-def handle_agent(key, text, source_id, trace):
+def handle_agent(key, text, source_id, trace, store):
     """key 来自钉钉回调，模型不能选择接收人。每个会话只允许一份草稿。"""
     with lock:
         now = monotonic()
         for expired in [k for k, v in pending.items() if v.expires <= now]:
+            pending[expired].record("EXPIRED")
             del pending[expired]
         run = pending.get(key)
         if text == "取消":
+            if run:
+                run.record("CANCELLED")
             pending.pop(key, None)
             return "已取消，未创建待办。" if run else "当前没有待确认的草稿。"
         if text == "确认创建":
             if not run or not run.preview:
                 return "没有可确认的草稿。请等待预览或重新发送 Agent 指令。"
+            run.record("SUBMITTING")
             del pending[key]
         else:
             parts = text.split(maxsplit=1)
@@ -97,10 +105,18 @@ def handle_agent(key, text, source_id, trace):
             else:
                 if not question or is_duration(question):
                     return f"请提供任务和数字时长，例如：{EXAMPLE}"
-                run = pending[key] = TodoRun(key[-1], source_id)
+                for name in re.findall(r"\{([^{}]+)\}", question):
+                    value = store.lookup(name)
+                    if not value:
+                        return f"未找到长期记忆「{name}」，请先使用 记住 指令。"
+                    question = question.replace("{" + name + "}", value)
+                run = pending[key] = TodoRun(key[-1], source_id, store, question)
                 if not re.search(r"\d\s*(分钟|小时)", question):
                     run.waiting_question = question
+                    run.record("WAITING")
                     return "已记住任务，请在 10 分钟内补充数字时长，例如 65 分钟 或 2 小时。也可回复“取消”。"
+            run.question = question
+            run.record("GENERATING")
 
     # 模型推理和 HTTP 请求均在锁外执行。
     started = monotonic()
@@ -110,6 +126,7 @@ def handle_agent(key, text, source_id, trace):
             run.confirm()
         except Exception as error:
             log.warning("[%s] Agent 恢复异常 %s", trace, type(error).__name__)
+        run.record("COMPLETED" if run.external else "UNKNOWN")
         log.info("[%s] Agent 提交流程结束，耗时 %.2f 秒", trace, monotonic() - started)
         return run.receipt or "未能确认创建结果，请先查看钉钉待办，勿重复提交。"
 
@@ -123,9 +140,11 @@ def handle_agent(key, text, source_id, trace):
         if pending.get(key) is not run:
             return "原请求已取消或过期。"
         if not preview:
+            run.record("FAILED")
             del pending[key]
             return f"未生成单条有效草稿，没有创建待办。请检查模型或重试，例如：{EXAMPLE}"
         run.preview = preview
+        run.record("DRAFT")
         run.expires = monotonic() + TTL
     log.info("[%s] Agent 已暂停等待确认，耗时 %.2f 秒", trace, monotonic() - started)
     return f"{preview}\n尚未写入钉钉。请在 10 分钟内回复“确认创建”或“取消”。"

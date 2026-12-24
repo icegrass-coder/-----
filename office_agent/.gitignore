@@ -3,3 +3,4 @@
 __pycache__/
 processed.sqlite3*
 .bot.lock
+/data/

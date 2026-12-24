@@ -37,6 +37,9 @@ class RuntimeTests(unittest.TestCase):
             self.assertNotIn("secret", logging.Formatter().format(record))
 
     def test_model_logs(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(bot, "DB", Path(tmp) / "test.db"))
+        bot.initialize(bot.DB)
         msg = {"text": {"content": "AI secret"}, "conversationType": "1", "senderStaffId": "test"}
         for value, status in [("ok", "成功"), (bot.ModelError("timeout"), "失败")]:
             with patch.object(bot, "ask", side_effect=[value]), self.assertLogs(bot.log, "INFO") as logs:

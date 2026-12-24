@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch, Mock
 from uuid import uuid4
 
@@ -9,6 +11,9 @@ import course_model
 
 class ChatTests(unittest.TestCase):
     def setUp(self):
+        tmp = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(bot, "DB", Path(tmp) / "test.db"))
+        bot.initialize(bot.DB)
         self.enterContext(patch.object(memory, "sessions", {}))
         self.model = self.enterContext(patch.object(course_model, "course_model")).return_value
         self.model.invoke.return_value = Mock(text="收到", tool_calls=[])
@@ -31,6 +36,15 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(self.messages(), [("human", "现在呢")])
         self.assertEqual(self.model.invoke.call_count, 3)
 
+    def test_restart(self):
+        self.send("昨天学了 Redis")
+        memory.sessions.clear()
+        self.send("昨天学了什么")
+        self.assertEqual(self.messages()[0], ("human", "昨天学了 Redis"))
+        self.send("清空记忆")
+        memory.sessions.clear()
+        self.assertIn("0 轮", self.send("查看记忆"))
+
     def test_isolation(self):
         self.send("私聊内容")
         for field in ("senderCorpId", "senderStaffId", "conversationId"):
@@ -44,6 +58,8 @@ class ChatTests(unittest.TestCase):
             self.send(str(i))
         self.assertEqual(self.messages()[0], ("human", "1"))
         self.assertEqual(len(self.messages()), 11)
+        with bot.connect(bot.DB) as c:
+            c.execute("UPDATE messages SET created_at=created_at-1801")
         with patch.object(memory, "monotonic", return_value=memory.monotonic() + 1801):
             self.assertIn("0 轮", self.send("查看记忆"))
 
